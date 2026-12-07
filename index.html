@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<!--
+  ClickSPCeans
+  ├── index.html      page structure (this file)
+  ├── css/style.css   colors, layout, animations
+  ├── js/data.js      ← EDIT THIS: Facebook links, announcement, cards
+  └── js/main.js      behaviour (intro, search, filters, effects)
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ClickSPCeans — Your shortcut to everything CSPC</title>
+<meta name="description" content="ClickSPCeans: find CSPC's official pages, offices and contacts in one click.">
+<meta name="theme-color" content="#06060c">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffcc33'/%3E%3Cstop offset='.55' stop-color='%23ff8a3d'/%3E%3Cstop offset='1' stop-color='%23ff5a5f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230d0c1c'/%3E%3Crect x='1' y='1' width='62' height='62' rx='15' fill='none' stroke='%237c5cff' stroke-opacity='.5' stroke-width='2'/%3E%3Cpath d='M41 21.3A14 14 0 1 0 41 42.7' fill='none' stroke='url(%23g)' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='47' cy='32' r='5' fill='%23ffcc33'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  /* Runs before the page draws:
+     1. Performance ("lite") mode: on for phones/tablets and slower computers, or when the
+        visitor saves data. Visitors can switch it in the footer (saved as 'cs-lite').
+     2. Whether the intro plays (once per session, never with reduced motion). */
+  try{
+    var forced = localStorage.getItem('cs-lite');
+    var slow = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4
+            || (navigator.connection && navigator.connection.saveData)
+            || matchMedia('(pointer: coarse)').matches;
+    if(forced === '1' || (forced === null && slow)) document.documentElement.classList.add('lite');
+  }catch(e){}
+  try{
+    if(sessionStorage.getItem('cs-intro') || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      document.documentElement.classList.add('no-intro');
+    else if('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  }catch(e){ document.documentElement.classList.add('no-intro'); }
+</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="intro-active">
+
+<!-- ================= INTRO ================= -->
+<div class="intro" id="intro">
+  <div class="intro-bg"></div>
+  <div class="intro-stage" id="introStage">
+    <canvas id="introCanvas" aria-hidden="true"></canvas>
+    <div class="boot" aria-hidden="true"></div>
+  </div>
+  <div class="intro-ui">
+    <div class="i-tl" aria-hidden="true"><i></i>CSPC // Directory v2.0</div>
+    <button class="i-skip" id="skipIntro">Skip intro <kbd>Esc</kbd></button>
+    <span class="i-corner a"></span><span class="i-corner b"></span><span class="i-corner c"></span><span class="i-corner d"></span>
+    <div class="i-tag" id="introTag" aria-hidden="true"></div>
+    <div class="i-count" aria-hidden="true"><span id="introCount">000</span><small>%</small></div>
+    <div class="i-status" id="introStatus" aria-hidden="true">
+      <span>Indexing colleges</span><span>Mapping offices</span><span>Linking official pages</span><span>Ready, CSPCean</span>
+    </div>
+    <div class="i-bar"><i id="introBar"></i></div>
+  </div>
+  <div class="i-white" id="introWhite"></div>
+</div>
+
+<div class="progress" id="progress"></div>
+<div class="aurora"><div class="blob-layer"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="blob b5"></div></div></div>
+<div class="grid-bg"></div>
+<div class="noise"></div>
+<div class="cursor-glow" id="glow"></div>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+
+<div class="announce" id="announce" role="status" aria-live="polite"></div>
+
+<!-- NAV -->
+<nav class="nav glass" id="nav">
+  <a href="#top" class="brand"><span class="dot"></span><span><span class="hl">C</span>lick<span class="hl">SPC</span>eans</span></a>
+  <ul id="menu">
+    <li><a href="#quick" data-t="Quick Links">Quick Links</a></li>
+    <li><a href="#directory" data-t="Directory">Directory</a></li>
+    <li><a href="#how" data-t="How it works">How it works</a></li>
+    <li><a href="#faq" data-t="FAQ">FAQ</a></li>
+    <li><a href="#community" data-t="Community">Community</a></li>
+    <li><a href="#team" data-t="Team">Team</a></li>
+  </ul>
+  <div class="nav-right">
+    <!-- Lite mode switch: faster version for slow phones/computers -->
+    <button class="lite-toggle" data-lite-toggle aria-pressed="false" title="Lite mode: turns off heavy effects so the site runs faster">
+      <span data-icon="bolt"></span><span class="lt-label">Lite</span><span class="lt-state">Off</span>
+    </button>
+    <a href="#directory" class="cta magnetic">Find a page <span data-icon="arrow"></span></a>
+    <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero" id="top">
+  <div id="orbit"></div>
+
+  <div class="hero-inner" id="heroInner">
+    <span class="badge glass"><span class="live"></span> Built for every <b>CSPCean</b> who's ever been lost</span>
+    <h1 id="title" aria-label="ClickSPCeans"></h1>
+    <div class="typed" aria-live="polite">Find your <span class="word" id="typed"></span><span class="caret"></span></div>
+    <p class="lead">Can't find your department's Facebook page? The Registrar? Guidance? Everything is here, one click away and straight to the official source.</p>
+
+    <div class="search glass" id="searchBox">
+      <span class="icon" data-icon="search"></span>
+      <input id="search" type="search" placeholder="Search: CCS, registrar, engineering, library..." autocomplete="off"
+             aria-label="Search departments and offices" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+      <kbd>Press /</kbd>
+      <button class="clear" id="clearSearch" aria-label="Clear search"><span data-icon="x"></span></button>
+      <div class="results" id="results" role="listbox"></div>
+    </div>
+    <div class="chips">
+      <button class="chip glass" style="--i:0" data-q="computer"><span data-icon="monitor"></span>Computer Studies</button>
+      <button class="chip glass" style="--i:1" data-q="engineering"><span data-icon="cog"></span>Engineering</button>
+      <button class="chip glass" style="--i:2" data-q="registrar"><span data-icon="file"></span>Registrar</button>
+      <button class="chip glass" style="--i:3" data-q="guidance"><span data-icon="chat"></span>Guidance</button>
+      <button class="chip glass" style="--i:4" data-q="library"><span data-icon="book"></span>Library</button>
+    </div>
+  </div>
+  <div class="scroll-hint" aria-hidden="true"></div>
+</header>
+
+<!-- MARQUEE -->
+<div class="marquee-wrap"><div class="marquee glass" id="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <span>Official Pages</span><span>Department Updates</span><span>Enrollment</span><span>Announcements</span><span>Student Council</span><span>Org Pages</span><span>Class Suspensions</span>
+    <span>Official Pages</span><span>Department Updates</span><span>Enrollment</span><span>Announcements</span><span>Student Council</span><span>Org Pages</span><span>Class Suspensions</span>
+  </div>
+</div></div>
+
+<!-- QUICK LINKS -->
+<section id="quick">
+  <div class="sec-head reveal">
+    <div>
+      <span class="eyebrow">01 — Start here</span>
+      <h2 class="split">The links everyone keeps looking for.</h2>
+    </div>
+    <p>The school's most important pages, pinned and ready for you.</p>
+  </div>
+  <div class="bento" id="bento"></div>
+  <div class="stats reveal">
+    <div class="stat glass rim"><b id="statDept">0</b><span>Colleges listed</span></div>
+    <div class="stat glass rim"><b id="statOff">0</b><span>Offices &amp; services</span></div>
+    <div class="stat glass rim"><b>1</b><span>Click is all it takes</span></div>
+    <div class="stat glass rim"><b>24/7</b><span>Open even at midnight</span></div>
+  </div>
+</section>
+
+<!-- DIRECTORY -->
+<section id="directory">
+  <div class="sec-head reveal">
+    <div>
+      <span class="eyebrow">02 — Directory</span>
+      <h2 class="split">Find your department's <span class="hl">official page.</span></h2>
+    </div>
+    <p>Follow them to stay updated on class suspensions, deadlines and events.</p>
+  </div>
+  <div class="toolbar reveal">
+    <div class="tabs glass" id="tabs" role="tablist">
+      <span class="tab-pill" id="pill"></span>
+      <button class="tab active" data-f="all" role="tab">All</button>
+      <button class="tab" data-f="dept" role="tab">Colleges</button>
+      <button class="tab" data-f="office" role="tab">Offices</button>
+      <button class="tab" data-f="org" role="tab">Organizations</button>
+    </div>
+    <div class="tool-right">
+      <div class="view-toggle glass" role="group" aria-label="Layout">
+        <button class="vt" data-v="grid" aria-label="Grid view" title="Grid view"><span data-icon="grid"></span></button>
+        <button class="vt" data-v="list" aria-label="List view" title="List view"><span data-icon="list"></span></button>
+      </div>
+      <label class="mini-search glass"><span data-icon="search"></span><input id="dirSearch" type="search" placeholder="Filter this list…" autocomplete="off" aria-label="Filter directory"></label>
+      <span class="count" id="count" aria-live="polite"></span>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty glass" id="empty">
+    <div class="ei" data-icon="search"></div>
+    No results for “<b id="emptyQ"></b>”. Try another keyword like "CCS" or "registrar".<br>
+    <button class="btn" id="resetBtn"><span data-icon="x"></span> Clear filters</button>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="sec-head reveal">
+    <div>
+      <span class="eyebrow">03 — How it works</span>
+      <h2 class="split">Three steps. Zero stress.</h2>
+    </div>
+  </div>
+  <div class="steps reveal">
+    <div class="step glass rim reveal"><span class="wm">01</span><span class="num">STEP 01</span><div class="ico" data-icon="search"></div><h3>Search or filter</h3><p>Type a college, office or acronym, or pick a filter tab.</p></div>
+    <div class="step glass rim reveal"><span class="wm">02</span><span class="num">STEP 02</span><div class="ico" data-icon="pointer"></div><h3>Click the page</h3><p>Every card takes you straight to the official Facebook page.</p></div>
+    <div class="step glass rim reveal"><span class="wm">03</span><span class="num">STEP 03</span><div class="ico" data-icon="bell"></div><h3>Follow &amp; stay updated</h3><p>Turn on notifications so you never miss an announcement.</p></div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="faq-wrap">
+    <div class="faq-side">
+      <div class="sec-head reveal">
+        <div>
+          <span class="eyebrow">04 — FAQ</span>
+          <h2 class="split">Questions from fellow CSPCeans.</h2>
+        </div>
+      </div>
+      <div class="ask glass rim reveal">
+        <div class="ask-ico" data-icon="chat"></div>
+        <h3>Still can't find it?</h3>
+        <p>Browse every college, office and organization in one list, or search by acronym.</p>
+        <a href="#directory" class="btn ask-btn">Browse the directory <span data-icon="arrow"></span></a>
+      </div>
+    </div>
+    <div class="faq">
+    <details class="glass reveal"><summary>Is ClickSPCeans an official CSPC website?</summary><div class="ans"><p>No. It's a student-made directory that makes official pages easier to find. Every link points to the school's own official pages.</p></div></details>
+    <details class="glass reveal"><summary>What if a link is wrong or a department is missing?</summary><div class="ans"><p>Send us a message and we'll update it right away. The more people help, the more accurate the directory gets.</p></div></details>
+    <details class="glass reveal"><summary>Where can I find class suspension announcements?</summary><div class="ans"><p>Usually on the main CSPC page and on your department's page. Follow both and turn on notifications.</p></div></details>
+    <details class="glass reveal"><summary>Is there a keyboard shortcut for search?</summary><div class="ans"><p>Yes. Press <kbd>/</kbd> anywhere on the page to jump to the search bar, use <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd> to pick a result, and <kbd>Esc</kbd> to clear it.</p></div></details>
+    <details class="glass reveal"><summary>Can I add ClickSPCeans to my phone's home screen?</summary><div class="ans"><p>Yes. Open the site in Chrome or Safari, tap the menu (⋮ or the share icon) and choose <b>Add to Home screen</b>. It will open like an app.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<!-- COMMUNITY BOARD (Reddit-style). Settings & pinned posts: js/data.js -->
+<section id="community">
+  <div class="sec-head reveal">
+    <div>
+      <span class="eyebrow">05 — Community</span>
+      <h2 class="split">Ask. Share. <span class="hl">Help out.</span></h2>
+    </div>
+    <p>A Reddit-style board for questions, tips and campus finds. Upvote what helps.</p>
+  </div>
+
+  <div class="board">
+    <div class="board-main reveal">
+      <!-- create post -->
+      <div class="composer glass" id="composer">
+        <div class="c-collapsed">
+          <span class="c-avatar" data-icon="cap"></span>
+          <button class="c-fake" id="cOpen" type="button">Create a post…</button>
+        </div>
+        <form class="c-form" id="cForm" novalidate>
+          <div class="c-row">
+            <input class="field" id="cName" maxlength="24" placeholder="Name (optional): Anonymous CSPCean" autocomplete="nickname" aria-label="Your display name">
+          </div>
+          <div class="c-flairs" id="cFlairs" role="radiogroup" aria-label="Flair"></div>
+          <div class="c-row c-title">
+            <input class="field" id="cTitle" maxlength="120" placeholder="Title" autocomplete="off" aria-label="Post title" required>
+            <span class="c-count" id="cCount">0/120</span>
+          </div>
+          <textarea class="field" id="cBody" maxlength="1000" rows="4" placeholder="Text (optional)" aria-label="Post text"></textarea>
+          <p class="c-msg" id="cMsg" role="alert"></p>
+          <div class="c-actions">
+            <button class="btn btn-ghost" type="button" id="cCancel">Cancel</button>
+            <button class="btn bpost" type="submit" id="cPost" disabled>Post</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- sort + flair filter -->
+      <div class="board-bar">
+        <div class="sorts glass" role="tablist" aria-label="Sort posts">
+          <button class="sortbtn on" data-sort="hot"><span data-icon="flame"></span>Hot</button>
+          <button class="sortbtn" data-sort="new"><span data-icon="sparkle"></span>New</button>
+          <button class="sortbtn" data-sort="top"><span data-icon="trophy"></span>Top</button>
+        </div>
+        <div class="ffilters" id="bFlairs" aria-label="Filter by flair"></div>
+      </div>
+
+      <div class="feed" id="feed" aria-live="polite"></div>
+    </div>
+
+    <aside class="board-side">
+      <div class="side-card side-about glass reveal">
+        <div class="side-hero"></div>
+        <div class="side-in">
+          <span class="side-av">r/</span>
+          <h3 id="bName">r/CSPCeans</h3>
+          <p id="bTag"></p>
+          <div class="side-stats"><span><b id="bPosts">0</b> posts</span><span><b id="bComments">0</b> comments</span></div>
+          <button class="btn bpost side-create" id="bCreate" type="button"><span data-icon="plus"></span> Create post</button>
+          <p class="side-note"><span data-icon="pin"></span> Demo: posts are saved on this device only.</p>
+        </div>
+      </div>
+      <div class="side-card side-rules glass reveal">
+        <h4>Rules</h4>
+        <ol id="bRules"></ol>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- THE TEAM. Names, roles and photos: js/data.js (TEAM), photos: images/team/ -->
+<section id="team">
+  <div class="sec-head reveal">
+    <div>
+      <span class="eyebrow">06 — The Team</span>
+      <h2 class="split">Meet the minds behind <span class="hl">ClickSPCeans.</span></h2>
+    </div>
+    <p id="teamLead">Designed, built and tested as a class project.</p>
+  </div>
+  <div class="team-status reveal">
+    <span class="ts-code" data-text="404" aria-hidden="true">404</span>
+    <span class="ts-txt">Team <b id="teamName">404:Found</b></span>
+    <span class="ts-meta" id="teamMeta"></span>
+  </div>
+  <div class="team-grid" id="teamGrid"></div>
+</section>
+
+<!-- CTA -->
+<section style="padding-top:0">
+  <div class="cta-box glass rim reveal">
+    <span class="eyebrow">Know a page we missed?</span>
+    <h2 class="split">Help fellow CSPCeans find their way.</h2>
+    <p>Share ClickSPCeans with your blockmates so nobody has to dig through Facebook again.</p>
+    <button class="btn magnetic" id="shareBtn"><span data-icon="share"></span> Share this site</button>
+  </div>
+</section>
+
+<footer class="site-foot">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a href="#top" class="brand"><span class="dot"></span><span><span class="hl">C</span>lick<span class="hl">SPC</span>eans</span></a>
+      <p>A student-made shortcut to CSPC's official pages, offices and organizations.</p>
+      <div class="foot-btns">
+        <button class="replay" id="replay">↻ Replay intro</button>
+        <button class="replay" id="liteBtn" data-lite-toggle aria-pressed="false">⚡ Lite mode: Off</button>
+      </div>
+    </div>
+    <div class="foot-col">
+      <h4>Directory</h4>
+      <a href="#directory" data-filter="dept">Colleges</a>
+      <a href="#directory" data-filter="office">Offices</a>
+      <a href="#directory" data-filter="org">Organizations</a>
+      <a href="#directory" data-filter="all">All pages</a>
+    </div>
+    <div class="foot-col">
+      <h4>Explore</h4>
+      <a href="https://cspc.edu.ph" target="_blank" rel="noopener">Official website ↗</a>
+      <a href="#quick">Start here</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a href="#community">Community</a>
+      <a href="#team">The Team</a>
+    </div>
+  </div>
+  <span class="foot-word reveal" aria-hidden="true">ClickSPCeans</span>
+  <div class="foot-bottom">
+    <span>© 2026 ClickSPCeans · Made by CSPCeans, for CSPCeans</span>
+    <span>Not an official CSPC website</span>
+  </div>
+</footer>
+
+<nav class="tabbar" id="tabbar" aria-label="Quick navigation">
+  <a href="#top" data-sec="top"><span data-icon="home"></span><b>Home</b></a>
+  <a href="#directory" data-sec="directory"><span data-icon="grid"></span><b>Directory</b></a>
+  <button type="button" id="tbSearch" data-sec="search"><span data-icon="search"></span><b>Search</b></button>
+  <a href="#community" data-sec="community"><span data-icon="users"></span><b>Community</b></a>
+  <a href="#faq" data-sec="faq"><span data-icon="chat"></span><b>FAQ</b></a>
+</nav>
+
+<button class="to-top glass" id="toTop" aria-label="Back to top">
+  <svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="25"/></svg>
+  <span data-icon="up"></span>
+</button>
+<div class="toast" id="toast" role="status"><span class="ti" data-icon="check"></span><span id="toastMsg">Link copied</span></div>
+
+<script src="js/data.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
